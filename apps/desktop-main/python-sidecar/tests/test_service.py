@@ -970,3 +970,37 @@ def test_analyze_text_endpoint_handles_paragraphs():
         server.shutdown()
         server.server_close()
         thread.join(timeout=1)
+
+
+def test_extract_text_endpoint_accepts_real_multipage_pdf(tmp_path):
+    import pytest
+
+    fitz = pytest.importorskip("fitz")
+    service = _load_service_module()
+    pdf_path = tmp_path / "three-pages.pdf"
+    expected = ["Synthetic page one", "Synthetic page two", "Synthetic page three"]
+    with fitz.open() as doc:
+        for text in expected:
+            doc.new_page().insert_text((72, 72), text)
+        doc.save(pdf_path)
+
+    server = TCPServer(("127.0.0.1", 0), service._Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        status, payload = _request(
+            server.server_address[1],
+            "POST",
+            "/extract-text",
+            {"filePath": str(pdf_path)},
+        )
+        assert status == 200, payload
+        assert payload["accepted"] is True
+        assert payload["pageCount"] == len(expected)
+        assert [(p["page"], p["text"].strip()) for p in payload["textByPage"]] == list(
+            enumerate(expected, 1)
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=1)
