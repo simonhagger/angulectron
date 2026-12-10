@@ -453,6 +453,7 @@ class _Handler(BaseHTTPRequestHandler):
                 import fitz  # type: ignore  # now safe
                 text_parts = []
                 with fitz.open(file_path) as doc:
+                    page_count = doc.page_count
                     for page_num in range(doc.page_count):
                         page = doc[page_num]
                         text = page.get_text("text") or ""
@@ -461,7 +462,7 @@ class _Handler(BaseHTTPRequestHandler):
                     "accepted": True,
                     "fileName": os.path.basename(file_path),
                     "fileSizeBytes": os.path.getsize(file_path),
-                    "pageCount": doc.page_count,
+                    "pageCount": page_count,
                     "textByPage": text_parts,
                     "message": "PDF text extracted by python sidecar.",
                 }
